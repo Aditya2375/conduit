@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>conduit — an MCP server you can talk to from the page</title>
+<meta name="description" content="A Model Context Protocol server over the Rust book, speaking both the 2026-07-28 per-request revision and the 2025-11-25 initialize handshake, with every JSON-RPC frame on screen." />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="assets/style.css" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230a0c14'/%3E%3Crect x='8' y='13' width='16' height='3' fill='%234de2ff'/%3E%3Crect x='8' y='19' width='10' height='3' fill='%23ff6ad5'/%3E%3C/svg%3E" />
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div class="brand">
+      <h1>conduit<span>·</span>mcp</h1>
+      <p>a Model Context Protocol server, frames and all</p>
+    </div>
+    <div class="meta">
+      <span>server <b id="m-server">—</b></span>
+      <span>tools <b id="m-tools">—</b></span>
+      <span>resources <b id="m-res">—</b></span>
+      <span>era <b id="m-era">not connected</b></span>
+    </div>
+  </header>
+
+  <section class="hero">
+    <div>
+      <h2>A docs server that speaks <em>both</em> protocol eras.</h2>
+      <p>
+        The 2026-07-28 revision has no handshake: every request carries its version and client
+        identity in <code>_meta</code>, and the server answers statelessly. Every client in use
+        today still opens with <code>initialize</code> instead. This server does both, and the
+        console below shows the exact frames either way.
+      </p>
+    </div>
+    <div class="snippet"><b>node server.js</b>                <i># stdio, for Claude Desktop</i>
+<b>node server.js --http 8787</b>    <i># streamable http at /mcp</i>
+<b>node tests/protocol.test.mjs</b>  <i># 24 assertions, no dependencies</i></div>
+  </section>
+
+  <div class="grid">
+    <div>
+      <section class="card">
+        <div class="card-head"><span>connection</span><span id="conn-state">closed</span></div>
+        <div class="card-body">
+          <div class="era">
+            <button id="era-modern" class="on">2026-07-28<span class="lbl">per-request _meta</span></button>
+            <button id="era-legacy">2025-11-25<span class="lbl">initialize handshake</span></button>
+          </div>
+          <div style="margin-top:10px">
+            <button class="primary" id="connect">open session</button>
+          </div>
+          <p class="note" id="conn-note">Pick an era and open a session. The first frame differs: <code>server/discover</code> for the new revision, <code>initialize</code> for the old one.</p>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head"><span>requests</span><span>click to send</span></div>
+        <div class="card-body">
+          <div class="methods" id="methods"></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head"><span>arguments</span><span>tools/call</span></div>
+        <div class="card-body">
+          <label class="field">tool</label>
+          <input type="text" id="tool-name" value="search_docs" spellcheck="false" />
+          <label class="field">arguments (json)</label>
+          <textarea id="tool-args" rows="4" spellcheck="false">{"query": "borrow checker", "limit": 3}</textarea>
+          <p class="note">Arguments are validated against the tool's inputSchema before the handler runs. Send <code>{"limit": 500}</code> and watch it come back as a tool error the model could read and correct.</p>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head"><span>whole session</span><span>4 frames</span></div>
+        <div class="card-body">
+          <button id="play">play a session</button>
+          <p class="note">Connect, list tools, search the book, read a chapter — with the frames appearing one at a time.</p>
+        </div>
+      </section>
+    </div>
+
+    <div>
+      <section class="card">
+        <div class="card-head"><span>frames</span><span><button id="clear" style="width:auto;padding:3px 9px">clear</button></span></div>
+        <div class="ledger" id="ledger">
+          <div class="frame client"><div class="who"><span class="arrow">→</span> client</div><pre>Nothing sent yet. Open a session.</pre></div>
+        </div>
+      </section>
+    </div>
+
+    <div>
+      <section class="card">
+        <div class="card-head"><span>decoded</span><span id="decoded-kind">—</span></div>
+        <div class="card-body"><div class="decoded" id="decoded">The last response, rendered rather than dumped.</div></div>
+      </section>
+
+      <section class="card">
+        <div class="card-head"><span>server</span><span>server/discover</span></div>
+        <div class="card-body">
+          <div class="kv" id="server-kv">
+            <dt>name</dt><dd>conduit</dd>
+            <dt>versions</dt><dd>2026-07-28, 2025-11-25</dd>
+            <dt>capabilities</dt><dd>tools, resources, prompts</dd>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head"><span>tools</span><span>declared with schemas</span></div>
+        <div class="card-body" id="tool-list"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-head"><span>why both eras</span><span>compatibility</span></div>
+        <div class="card-body">
+          <p class="note" style="margin-top:0">
+            A modern-only server answers <code>initialize</code> with an error, and a legacy client
+            has no fall-forward: the user just sees a broken connection. A legacy-only server is
+            already behind. A dual-era server picks its behaviour from how the client opens — and
+            names its versions in the error it returns, so an old client at least has something to
+            show a human.
+          </p>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <footer>
+    <div>Corpus: <em>The Rust Programming Language</em> — MIT OR Apache-2.0, The Rust Project Developers. Server and client both run in this page; no network calls.</div>
+    <div><a href="https://github.com/Aditya2375/conduit">source</a> · MIT · Aditya Kulkarni</div>
+  </footer>
+</div>
+<script type="module" src="src/playground.js"></script>
+</body>
+</html>
