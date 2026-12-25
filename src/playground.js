@@ -224,6 +224,9 @@ async function boot() {
     <dt>chapters</dt><dd>${caps.stats.chapters}</dd>
     <dt>chunks</dt><dd>${caps.stats.chunks}</dd>`;
   renderMethods();
+  // Open a modern session on arrival so a visitor sees real frames immediately
+  // instead of an empty ledger.
+  await openSession();
 }
 
 $('#era-modern').addEventListener('click', () => {
