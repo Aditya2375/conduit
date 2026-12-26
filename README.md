@@ -10,7 +10,7 @@ every JSON-RPC frame. Zero dependencies, one file to run, and it speaks both pro
 ```bash
 node server.js                # stdio, for Claude Desktop and Cursor
 node server.js --http 8787    # Streamable HTTP at /mcp
-node tests/protocol.test.mjs  # 28 assertions, no dependencies
+node tests/protocol.test.mjs  # 32 assertions, no dependencies
 ```
 
 ## Why both eras

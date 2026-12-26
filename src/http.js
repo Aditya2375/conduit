@@ -12,7 +12,16 @@ export function serveHttp(mcp, { port = 8787, host = '127.0.0.1' } = {}) {
   const sessions = new Map();
 
   const http = createServer(async (req, res) => {
-    const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+    let url;
+    try {
+      // A fixed base: the Host header is attacker-controlled and an unparseable
+      // one must not take the process down.
+      url = new URL(req.url || '/', 'http://localhost');
+    } catch {
+      res.writeHead(400, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: 'unparseable request target' }));
+      return;
+    }
     if (url.pathname === '/health') {
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ ok: true, server: mcp.serverInfo }));
@@ -61,9 +70,15 @@ export function serveHttp(mcp, { port = 8787, host = '127.0.0.1' } = {}) {
         return;
       }
     }
+    // Legacy-era state only, and bounded: a client that invents a new session id
+    // on every request must not be able to grow this map without limit.
     const sessionKey = req.headers['mcp-session-id'] || 'anonymous';
-    const session = sessions.get(sessionKey) || {};
-    sessions.set(sessionKey, session);
+    let session = sessions.get(sessionKey);
+    if (!session) {
+      if (sessions.size >= 256) sessions.delete(sessions.keys().next().value);
+      session = {};
+      sessions.set(sessionKey, session);
+    }
     const response = await mcp.receive(message, session);
     if (!response) {
       res.writeHead(202);

@@ -173,7 +173,14 @@ function renderMethods() {
     const m = METHODS[Number(b.dataset.i)];
     const params = typeof m.params === 'function' ? m.params() : { ...m.params };
     if (m.stripMeta) {
-      // send without the automatic _meta so the rejection is visible
+      // This failure only exists in the modern era. A legacy connection is
+      // supposed to serve requests without _meta, so the demo would silently
+      // succeed; open a modern session first and say so.
+      if (session.era === 'legacy') {
+        session = {};
+        await send('server/discover', {}, { quiet: true });
+        $('#conn-note').textContent = 'A modern session was opened for this request: without _meta the server cannot tell which revision is being spoken.';
+      }
       const id = nextId++;
       const frame = { jsonrpc: '2.0', id, method: m.method, params };
       addFrame('client', frame, undefined, m.note);
